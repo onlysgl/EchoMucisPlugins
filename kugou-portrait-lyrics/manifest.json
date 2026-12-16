@@ -1,0 +1,17 @@
+{
+  "id": "kugou-portrait-lyrics",
+  "name": "酷狗橙红竖屏歌词",
+  "version": "1.0.0",
+  "description": "酷狗风格的沉浸式竖屏歌词页，支持当前行高亮、上下歌词渐隐和个性化配色。",
+  "author": "EchoMusic Plugin",
+  "icon": "icon.svg",
+  "main": "index.js",
+  "style": "style.css",
+  "tags": ["lyrics", "skin", "portrait"],
+  "capabilities": {
+    "lyricsPage": true
+  },
+  "requires": {
+    "echoMusicVersion": ">=2.2.9-beta.6"
+  }
+}
