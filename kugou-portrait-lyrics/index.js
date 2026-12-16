@@ -75,7 +75,7 @@ const createLyricSkin = (ctx) => {
     setup(props) {
       const skin = ctx.ui.lyricsPage.useSkin();
       const settings = computed(() => normalizeSettings(skin.settings.value));
-      const pageState = computed(() => props.page.state.value || {});
+      const pageState = computed(() => props.page.state || {});
       const track = computed(() => pageState.value.track || {});
       const lyrics = computed(() => pageState.value.lyrics || {});
       const currentIndex = computed(() => {

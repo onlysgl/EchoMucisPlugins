@@ -11,6 +11,10 @@
 - 设置面板支持字号、行距、非当前行透明度和强调色调整。
 - 无外部依赖、无网络请求，不需要额外的酷狗 API 权限。
 
+## 在线插件源收录信息
+
+本插件可作为 `kugou-portrait-lyrics` 目录加入 EchoMusic 插件仓库，并在根目录 `echo-plugins.json` 中登记索引。插件源索引只填写 `id`、`path`、`homepage` 和 `tags`；名称、版本、作者、入口、能力与兼容性均以本目录的 `manifest.json` 为准。
+
 ## 安装
 
 1. 在 EchoMusic 的“插件管理”中点击“打开目录”。
