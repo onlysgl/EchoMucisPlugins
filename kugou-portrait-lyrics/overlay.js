@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS = {
   showVolume: true,
   orientation: "horizontal",
   strokeColor: "#000000",
+  strokeWidth: 1,
 
   windowWidth: 420,
   windowHeight: 640,
@@ -78,6 +79,7 @@ const normalizeSettings = (value) => {
       typeof source.strokeColor === "string" && source.strokeColor
         ? source.strokeColor
         : DEFAULT_SETTINGS.strokeColor,
+    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 4),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -388,15 +390,17 @@ export function activateWindow(ctx) {
         fontWeight: settings.bold ? "700" : "500",
       }));
 
-      /** 按配置描边颜色在文字四周加轮廓，提升深浅背景下的可读性 */
+      /** 按配置的描边颜色与粗细在文字四周加轮廓，提升深浅背景下的可读性 */
       const shadowStyle = computed(() => {
         if (!settings.textShadow) return undefined;
+        const w = Math.max(0, Number(settings.strokeWidth) || 0);
+        if (w <= 0) return undefined;
         const c = settings.strokeColor;
         return [
-          `-1px -1px 0 ${c}`,
-          `1px -1px 0 ${c}`,
-          `-1px 1px 0 ${c}`,
-          `1px 1px 0 ${c}`,
+          `${-w}px ${-w}px 0 ${c}`,
+          `${w}px ${-w}px 0 ${c}`,
+          `${-w}px ${w}px 0 ${c}`,
+          `${w}px ${w}px 0 ${c}`,
           `0 2px 8px ${c}66`,
         ].join(", ");
       });
@@ -744,6 +748,18 @@ export function activateWindow(ctx) {
                     },
                   },
                   iconHeart(isLiked.value),
+                ),
+                h(
+                  "button",
+                  {
+                    class: ["kg-btn", "kg-btn-icon"],
+                    title: "锁定（固定窗口位置）",
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      toggleLock();
+                    },
+                  },
+                  iconLock(false),
                 ),
                 settings.showVolume
                   ? h("div", { class: "kg-vol-wrap" }, [

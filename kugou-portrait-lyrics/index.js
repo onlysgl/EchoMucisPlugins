@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS = {
   showVolume: true, // 控制栏显示音量条
   orientation: "horizontal", // 排列方向：horizontal 横排 / vertical 竖排
   strokeColor: "#000000", // 文字描边颜色
+  strokeWidth: 1, // 描边粗细 px（0 为不描边）
 
   // 窗口
   windowWidth: 420,
@@ -194,6 +195,7 @@ const normalizeSettings = (value) => {
       typeof source.strokeColor === "string" && source.strokeColor
         ? source.strokeColor
         : DEFAULT_SETTINGS.strokeColor,
+    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 4),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -529,6 +531,12 @@ const createSettingsPanel = (ctx, state, overlay) => {
                 onInput: (e) => setValue("strokeColor", e.target.value),
               }),
             ]),
+            sliderField("strokeWidth", "描边粗细", {
+              min: 0,
+              max: 4,
+              step: 0.5,
+              suffix: "px",
+            }),
             switchRow("bold", "当前行加粗"),
             switchRow("textShadow", "文字描边", "按描边颜色在文字边缘加轮廓"),
           ]),
