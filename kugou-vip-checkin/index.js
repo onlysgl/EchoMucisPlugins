@@ -115,11 +115,14 @@ function parseBody(body) {
   }
 
   const known = KNOWN_CODES[code];
-  const finalMessage = known
-    ? message && message !== known
-      ? `${known}（${message}）`
-      : known
-    : message || `错误码 ${code}`;
+  // 终态（今日已领取 / 次数用光）直接展示干净文案，不附带上游原始错误信息
+  const finalMessage = CLAIMED_CODES.has(code)
+    ? known || "今日已领取"
+    : known
+      ? message && message !== known
+        ? `${known}（${message}）`
+        : known
+      : message || `错误码 ${code}`;
   return {
     ok: false,
     claimed: CLAIMED_CODES.has(code),
@@ -244,18 +247,18 @@ async function runClaim(ctx, settings, { manual = false } = {}) {
   const checkin = record.checkin;
   const upgrade = record.upgrade;
   const executedSteps = [checkin, upgrade].filter(Boolean);
-  const allOk = executedSteps.length > 0 && executedSteps.every((entry) => entry.ok);
   const anyFailed = executedSteps.some((entry) => !entry.ok && !entry.claimed);
+  // 全部领取成功，或处于“今日已领取 / 次数用光”终态，均视为已完成，不按错误处理
+  const allDone = executedSteps.length > 0 && executedSteps.every(isStepDone);
 
-  const checkinText = checkin ? `签到：${checkin.message}` : "签到：未执行";
-  const upgradeText = upgrade ? `升级奖励：${upgrade.message}` : "升级奖励：未执行";
+  const stepText = (label, entry) => (entry ? `${label}：${entry.message}` : `${label}：未执行`);
+  const detail = [stepText("签到", checkin), stepText("升级奖励", upgrade)].join("；");
 
-  if (allOk) {
-    ctx.toast.success(`酷狗 VIP 领取成功｜${checkinText}；${upgradeText}`);
+  if (allDone) {
+    ctx.toast.success(`酷狗概念版VIP领取已完成｜${detail}`);
   } else if (anyFailed) {
-    ctx.toast.warning(`酷狗 VIP 领取未完成｜${checkinText}；${upgradeText}`);
+    ctx.toast.warning(`酷狗概念版VIP领取未完成｜${detail}`);
   }
-  // 终态（今日已领取 / 次数用光）不弹出提示
 
   return { record };
 }
