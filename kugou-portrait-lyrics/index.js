@@ -606,4 +606,3 @@ export async function deactivate(ctx) {
   overlayController?.dispose();
   overlayController = null;
 }
-//（注：内容由AI生成）
