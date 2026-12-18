@@ -79,6 +79,27 @@ body,
   text-wrap: balance;
 }
 
+/* 竖排：逐字由上到下堆叠 */
+.kg-main-vertical {
+  flex-direction: column;
+  gap: 0.12em;
+  letter-spacing: 0;
+}
+
+.kg-lines.kg-vertical,
+.kg-line.kg-vertical {
+  flex-direction: column;
+}
+
+/* 竖排逐字填色：纵向渐变裁剪 */
+.kg-line.kg-vertical .kg-char {
+  background-image: linear-gradient(
+    to bottom,
+    var(--kg-played) 50%,
+    var(--kg-unplayed) 50%
+  );
+}
+
 /* 非当前行：未播放色 + 按设置淡化 */
 .kg-line:not(.is-active) .kg-main {
   color: var(--kg-unplayed);
@@ -190,6 +211,16 @@ body,
   height: 4px;
   accent-color: var(--kg-played);
   cursor: pointer;
+}
+
+/* 锁定后悬浮出现的解锁按钮 */
+.kg-unlock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  transform: translateX(-50%);
 }
 
 /* 浮窗未挂载时隐藏根节点，避免透明残影 */

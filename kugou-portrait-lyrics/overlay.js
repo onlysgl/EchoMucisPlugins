@@ -17,7 +17,8 @@ const CLOCK_INTERVAL_MS = 33; // 歌词时钟刷新间隔
 const LOOKAHEAD_MS = 120; // 切换行的提前量
 const HEARTBEAT_MS = 2000; // 心跳间隔
 
-const ACCENT_PALETTE = ["#ff5b3a", "#ff7838", "#ff9d42", "#ffbf4a"];
+const ACCENT_PALETTE = ["#ff5b3a", "#ff7838", "#ff9d42", "#ffbf4a", "#0071e3"];
+const UNPLAYED_PALETTE = ["#9aa3af", "#ffffff"];
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -33,6 +34,8 @@ const DEFAULT_SETTINGS = {
   showTranslation: true,
   showControls: true,
   showVolume: true,
+  orientation: "horizontal",
+  strokeColor: "#000000",
 
   windowWidth: 420,
   windowHeight: 640,
@@ -68,6 +71,13 @@ const normalizeSettings = (value) => {
     showTranslation: source.showTranslation ?? DEFAULT_SETTINGS.showTranslation,
     showControls: source.showControls ?? DEFAULT_SETTINGS.showControls,
     showVolume: source.showVolume ?? DEFAULT_SETTINGS.showVolume,
+    orientation: ["horizontal", "vertical"].includes(source.orientation)
+      ? source.orientation
+      : DEFAULT_SETTINGS.orientation,
+    strokeColor:
+      typeof source.strokeColor === "string" && source.strokeColor
+        ? source.strokeColor
+        : DEFAULT_SETTINGS.strokeColor,
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -140,16 +150,6 @@ const getSecondaryText = (lyric, line, settings) => {
   return null;
 };
 
-/** 颜色偏亮时用黑色描边，保证在浅色背景上可读 */
-const isLightColor = (hex) => {
-  const m = String(hex || "").replace("#", "");
-  if (m.length !== 6) return false;
-  const r = parseInt(m.slice(0, 2), 16);
-  const g = parseInt(m.slice(2, 4), 16);
-  const b = parseInt(m.slice(4, 6), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 > 160;
-};
-
 // ============================== 浮窗入口 ==============================
 
 export function activateWindow(ctx) {
@@ -205,13 +205,8 @@ export function activateWindow(ctx) {
       let leaveDebounce = null;
       let hoverModeActive = false;
 
-      const refreshIgnoreMouse = (lock) => {
-        if (!lock || hoverModeActive) {
-          ctx.window.setIgnoreMouseEvents(false);
-        } else {
-          ctx.window.setIgnoreMouseEvents(true, { forward: true });
-        }
-      };
+      // 锁定仅固定窗口位置，保留鼠标交互：悬浮时可唤出解锁按钮，不再做鼠标穿透
+      const refreshIgnoreMouse = () => {};
 
       const enterHoverMode = () => {
         if (leaveDebounce) {
@@ -221,8 +216,6 @@ export function activateWindow(ctx) {
         hovered.value = true;
         if (hoverModeActive) return;
         hoverModeActive = true;
-        refreshIgnoreMouse(settings.lockPosition);
-        if (settings.lockPosition) ctx.window.setIgnoreMouseEvents(false);
       };
 
       const leaveHoverMode = () => {
@@ -231,7 +224,6 @@ export function activateWindow(ctx) {
           leaveDebounce = null;
           hovered.value = false;
           hoverModeActive = false;
-          if (settings.lockPosition) ctx.window.setIgnoreMouseEvents(true, { forward: true });
         }, 160);
       };
 
@@ -407,28 +399,34 @@ export function activateWindow(ctx) {
         "--kg-played": settings.accentColor,
         "--kg-unplayed": settings.unplayedColor,
         "--kg-inactive": String(settings.inactiveOpacity / 100),
-        fontFamily: undefined,
+        "--kg-stroke": settings.strokeColor,
         fontWeight: settings.bold ? "700" : "500",
-        opacity: "1",
       }));
 
+      /** 按配置描边颜色在文字四周加轮廓，提升深浅背景下的可读性 */
       const shadowStyle = computed(() => {
         if (!settings.textShadow) return undefined;
-        const dark = isLightColor(settings.unplayedColor) || isLightColor(settings.accentColor);
-        return dark
-          ? "0 2px 12px rgba(0, 0, 0, 0.75), 0 0 1px rgba(0, 0, 0, 0.9)"
-          : "0 2px 12px rgba(0, 0, 0, 0.45)";
+        const c = settings.strokeColor;
+        return [
+          `-1px -1px 0 ${c}`,
+          `1px -1px 0 ${c}`,
+          `-1px 1px 0 ${c}`,
+          `1px 1px 0 ${c}`,
+          `0 2px 8px ${c}66`,
+        ].join(", ");
       });
 
       const renderLine = (line, i) => {
-        const isActive = i === currentIndex.value;
         const secondary = getSecondaryText(snapshot.value?.lyric, line, settings);
         const text = String(line?.text ?? "").trim();
+        const vertical = settings.orientation === "vertical";
 
-        const bgImage = `linear-gradient(to right, ${settings.accentColor} 50%, ${settings.unplayedColor} 50%)`;
+        const bgImage = vertical
+          ? `linear-gradient(to bottom, ${settings.accentColor} 50%, ${settings.unplayedColor} 50%)`
+          : `linear-gradient(to right, ${settings.accentColor} 50%, ${settings.unplayedColor} 50%)`;
 
         let mainNode;
-        if (isActive && isYrcLine(line)) {
+        if (isYrcLine(line)) {
           const chars = line.characters || [];
           if (activeLineIndex !== i) {
             activeLineIndex = i;
@@ -461,7 +459,7 @@ export function activateWindow(ctx) {
               char.text || "",
             ),
           );
-        } else if (isActive) {
+        } else {
           if (activeLineIndex !== i) {
             activeLineIndex = i;
             activeCharEls = [];
@@ -478,15 +476,13 @@ export function activateWindow(ctx) {
             },
             text,
           );
-        } else {
-          mainNode = text;
         }
 
         return h(
           "div",
           {
             key: i,
-            class: ["kg-line", isActive ? "is-active" : ""],
+            class: ["kg-line", "is-active", vertical ? "kg-vertical" : ""],
             style: { textShadow: shadowStyle.value },
             ref: (el) => {
               if (el) lineEls.set(i, el);
@@ -494,7 +490,11 @@ export function activateWindow(ctx) {
             },
           },
           [
-            h("div", { class: "kg-main" }, Array.isArray(mainNode) ? mainNode : [mainNode]),
+            h(
+              "div",
+              { class: ["kg-main", vertical ? "kg-main-vertical" : ""] },
+              Array.isArray(mainNode) ? mainNode : [mainNode],
+            ),
             secondary ? h("div", { class: "kg-sub" }, secondary.text) : null,
           ],
         );
@@ -706,7 +706,8 @@ export function activateWindow(ctx) {
         const hasLines = lines.value.length > 0;
         const showEmpty = !hasLines;
 
-        const controls =
+        // 未锁定：悬浮显示完整控制栏；锁定：悬浮仅显示解锁按钮，点击恢复可拖动
+        const fullControls =
           settings.showControls && hovered.value && !settings.lockPosition
             ? h("div", { class: "kg-controls" }, [
                 h(
@@ -757,18 +758,6 @@ export function activateWindow(ctx) {
                   },
                   iconHeart(isLiked.value),
                 ),
-                h(
-                  "button",
-                  {
-                    class: ["kg-btn", "kg-btn-icon"],
-                    title: settings.lockPosition ? "解锁（可拖动）" : "锁定（鼠标穿透）",
-                    onClick: (e) => {
-                      e.stopPropagation();
-                      toggleLock();
-                    },
-                  },
-                  iconLock(!settings.lockPosition),
-                ),
                 settings.showVolume
                   ? h("div", { class: "kg-vol-wrap" }, [
                       h(
@@ -799,6 +788,24 @@ export function activateWindow(ctx) {
               ])
             : null;
 
+        const unlockControl =
+          settings.lockPosition && hovered.value
+            ? h("div", { class: "kg-unlock" }, [
+                h(
+                  "button",
+                  {
+                    class: ["kg-btn", "kg-btn-play"],
+                    title: "解锁（恢复拖动）",
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      toggleLock();
+                    },
+                  },
+                  iconLock(false),
+                ),
+              ])
+            : null;
+
         return h(
           "div",
           {
@@ -824,7 +831,7 @@ export function activateWindow(ctx) {
                 h(
                   "div",
                   {
-                    class: "kg-lines",
+                    class: ["kg-lines", settings.orientation === "vertical" ? "kg-vertical" : ""],
                     ref: (el) => {
                       linesEl = el;
                     },
@@ -837,11 +844,14 @@ export function activateWindow(ctx) {
                           String(snap?.playback?.title || "暂无歌词"),
                         ),
                       ]
-                    : lines.value.map((line, i) => renderLine(line, i)),
+                    : indexRef.value >= 0 && lines.value[indexRef.value]
+                      ? [renderLine(lines.value[indexRef.value], indexRef.value)]
+                      : [],
                 ),
               ],
             ),
-            controls,
+            fullControls,
+            unlockControl,
           ],
         );
       };

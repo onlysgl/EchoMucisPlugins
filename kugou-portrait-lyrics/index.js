@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS = {
   showTranslation: true, // 显示翻译
   showControls: true, // 悬停显示控制栏
   showVolume: true, // 控制栏显示音量条
+  orientation: "horizontal", // 排列方向：horizontal 横排 / vertical 竖排
+  strokeColor: "#000000", // 文字描边颜色
 
   // 窗口
   windowWidth: 420,
@@ -45,8 +47,11 @@ const DEFAULT_SETTINGS = {
   offsetMs: 0, // 歌词时间偏移 ms
 };
 
-/** 酷狗橙红色系预设强调色 */
-const ACCENT_COLORS = ["#ff5b3a", "#ff7838", "#ff9d42", "#ffbf4a"];
+/** 强调色预设（当前行 / 已播放） */
+const ACCENT_COLORS = ["#ff5b3a", "#ff7838", "#ff9d42", "#ffbf4a", "#0071e3"];
+
+/** 未播放字色预设 */
+const UNPLAYED_COLORS = ["#9aa3af", "#ffffff"];
 
 /** 设置面板样式（主窗口上下文，随插件注入） */
 const PANEL_CSS = `
@@ -138,6 +143,18 @@ const PANEL_CSS = `
   line-height: 1.6;
   color: var(--color-text-secondary, rgba(148, 163, 184, 0.9));
 }
+.kg-segment {
+  display: inline-flex;
+  gap: 6px;
+}
+.kg-seg-btn {
+  min-width: 64px;
+}
+.kg-seg-btn.is-active {
+  background: var(--kg-accent, #0071e3);
+  color: #fff;
+  border-color: transparent;
+}
 `;
 
 // ============================== 工具层 ==============================
@@ -170,6 +187,13 @@ const normalizeSettings = (value) => {
     showTranslation: source.showTranslation ?? DEFAULT_SETTINGS.showTranslation,
     showControls: source.showControls ?? DEFAULT_SETTINGS.showControls,
     showVolume: source.showVolume ?? DEFAULT_SETTINGS.showVolume,
+    orientation: ["horizontal", "vertical"].includes(source.orientation)
+      ? source.orientation
+      : DEFAULT_SETTINGS.orientation,
+    strokeColor:
+      typeof source.strokeColor === "string" && source.strokeColor
+        ? source.strokeColor
+        : DEFAULT_SETTINGS.strokeColor,
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -437,18 +461,18 @@ const createSettingsPanel = (ctx, state, overlay) => {
           }),
         ]);
 
-      const colorSwatches = (key, label) =>
+      const colorSwatches = (key, label, palette = ACCENT_COLORS) =>
         h("div", { class: "kg-setting-field" }, [
           h("span", { class: "kg-setting-label" }, label),
           h("div", { class: "kg-color-row" }, [
-            ...ACCENT_COLORS.map((color) =>
+            ...palette.map((color) =>
               h("button", {
                 key: color,
                 type: "button",
                 class: ["kg-color-swatch", draft[key] === color ? "is-selected" : ""],
                 style: { background: color },
                 title: color,
-                "aria-label": `选择强调色 ${color}`,
+                "aria-label": `选择颜色 ${color}`,
                 onClick: () => setValue(key, color),
               }),
             ),
@@ -461,27 +485,52 @@ const createSettingsPanel = (ctx, state, overlay) => {
           ]),
         ]);
 
+      const orientationField = () =>
+        h("div", { class: "kg-setting-field" }, [
+          h("span", { class: "kg-setting-label" }, "歌词排列方向"),
+          h("div", { class: "kg-segment" }, [
+            h(
+              Button,
+              {
+                class: ["kg-seg-btn", draft.orientation === "horizontal" ? "is-active" : ""],
+                onClick: () => setValue("orientation", "horizontal"),
+              },
+              { default: () => "横排" },
+            ),
+            h(
+              Button,
+              {
+                class: ["kg-seg-btn", draft.orientation === "vertical" ? "is-active" : ""],
+                onClick: () => setValue("orientation", "vertical"),
+              },
+              { default: () => "竖排" },
+            ),
+          ]),
+        ]);
+
       return () =>
         h("div", { class: "kg-settings" }, [
           section("启用", [
             switchRow("enabled", "启用桌面歌词", "关闭后隐藏浮窗，并不再接管原生桌面歌词"),
           ]),
           section("外观", [
+            orientationField(),
             sliderField("fontSize", "字号", { min: 20, max: 46, suffix: "px" }),
             sliderField("lineSpacing", "行距", { min: 1, max: 3, step: 0.05, suffix: "×" }),
             sliderField("inactiveOpacity", "非当前行透明度", { min: 15, max: 70, suffix: "%" }),
             colorSwatches("accentColor", "强调色（当前行）"),
+            colorSwatches("unplayedColor", "未播放颜色", UNPLAYED_COLORS),
             h("label", { class: "kg-setting-field" }, [
-              h("span", { class: "kg-setting-label" }, "未播放颜色"),
+              h("span", { class: "kg-setting-label" }, "描边颜色"),
               h("input", {
                 type: "color",
-                value: draft.unplayedColor,
+                value: draft.strokeColor,
                 class: "kg-color-picker",
-                onInput: (e) => setValue("unplayedColor", e.target.value),
+                onInput: (e) => setValue("strokeColor", e.target.value),
               }),
             ]),
             switchRow("bold", "当前行加粗"),
-            switchRow("textShadow", "文字阴影", "深色背景下提升可读性"),
+            switchRow("textShadow", "文字描边", "按描边颜色在文字边缘加轮廓"),
           ]),
           section("内容与控制栏", [
             switchRow("showTranslation", "显示翻译", "歌词含翻译时在原文下方显示"),
