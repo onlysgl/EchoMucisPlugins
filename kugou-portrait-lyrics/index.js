@@ -31,15 +31,12 @@ const DEFAULT_SETTINGS = {
   accentColor: "#ff5b3a", // 强调色（当前行 / 已播放）
   unplayedColor: "#9aa3af", // 未播放颜色
   bold: true, // 当前行加粗
-  textShadow: true, // 文字阴影（深色画面下更清晰）
 
   // 歌词内容
   showTranslation: true, // 显示翻译
   showControls: true, // 悬停显示控制栏
   showVolume: true, // 控制栏显示音量条
   orientation: "horizontal", // 排列方向：horizontal 横排 / vertical 竖排
-  strokeColor: "#000000", // 文字描边颜色
-  strokeWidth: 0.5, // 描边粗细 px（0 为不描边，范围 0~0.5）
 
   // 窗口
   windowWidth: 420,
@@ -161,14 +158,6 @@ const PANEL_CSS = `
   align-items: center;
   gap: 10px;
 }
-.kg-num {
-  width: 64px;
-  padding: 4px 6px;
-  border: 1px solid color-mix(in srgb, var(--color-text-main, #f8fafc) 16%, transparent);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-}
 `;
 
 // ============================== 工具层 ==============================
@@ -196,7 +185,6 @@ const normalizeSettings = (value) => {
         ? source.unplayedColor
         : DEFAULT_SETTINGS.unplayedColor,
     bold: source.bold ?? DEFAULT_SETTINGS.bold,
-    textShadow: source.textShadow ?? DEFAULT_SETTINGS.textShadow,
 
     showTranslation: source.showTranslation ?? DEFAULT_SETTINGS.showTranslation,
     showControls: source.showControls ?? DEFAULT_SETTINGS.showControls,
@@ -204,11 +192,6 @@ const normalizeSettings = (value) => {
     orientation: ["horizontal", "vertical"].includes(source.orientation)
       ? source.orientation
       : DEFAULT_SETTINGS.orientation,
-    strokeColor:
-      typeof source.strokeColor === "string" && source.strokeColor
-        ? source.strokeColor
-        : DEFAULT_SETTINGS.strokeColor,
-    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 0.5),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -475,22 +458,6 @@ const createSettingsPanel = (ctx, state, overlay) => {
               valueSuffix: options.suffix ?? "",
               "onUpdate:modelValue": (v) => setValue(key, Number(v)),
             }),
-            options.withInput
-              ? h("input", {
-                  type: "number",
-                  class: "kg-num",
-                  min: options.min,
-                  max: options.max,
-                  step: options.step ?? 1,
-                  value: Number(draft[key]),
-                  onInput: (e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) {
-                      setValue(key, clamp(v, options.min, options.max));
-                    }
-                  },
-                })
-              : null,
           ]),
         ]);
 
@@ -553,24 +520,7 @@ const createSettingsPanel = (ctx, state, overlay) => {
             sliderField("inactiveOpacity", "非当前行透明度", { min: 15, max: 70, suffix: "%" }),
             colorSwatches("accentColor", "强调色（当前行）"),
             colorSwatches("unplayedColor", "未播放颜色", UNPLAYED_COLORS),
-            h("label", { class: "kg-setting-field" }, [
-              h("span", { class: "kg-setting-label" }, "描边颜色"),
-              h("input", {
-                type: "color",
-                value: draft.strokeColor,
-                class: "kg-color-picker",
-                onInput: (e) => setValue("strokeColor", e.target.value),
-              }),
-            ]),
-            sliderField("strokeWidth", "描边粗细", {
-              min: 0,
-              max: 0.5,
-              step: 0.01,
-              suffix: "px",
-              withInput: true,
-            }),
             switchRow("bold", "当前行加粗"),
-            switchRow("textShadow", "文字描边", "按描边颜色在文字边缘加轮廓"),
           ]),
           section("内容与控制栏", [
             switchRow("showTranslation", "显示翻译", "歌词含翻译时在原文下方显示"),

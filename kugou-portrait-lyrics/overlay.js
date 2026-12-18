@@ -29,14 +29,11 @@ const DEFAULT_SETTINGS = {
   accentColor: "#ff5b3a",
   unplayedColor: "#9aa3af",
   bold: true,
-  textShadow: true,
 
   showTranslation: true,
   showControls: true,
   showVolume: true,
   orientation: "horizontal",
-  strokeColor: "#000000",
-  strokeWidth: 0.5,
 
   windowWidth: 420,
   windowHeight: 640,
@@ -67,7 +64,6 @@ const normalizeSettings = (value) => {
         ? source.unplayedColor
         : DEFAULT_SETTINGS.unplayedColor,
     bold: source.bold ?? DEFAULT_SETTINGS.bold,
-    textShadow: source.textShadow ?? DEFAULT_SETTINGS.textShadow,
 
     showTranslation: source.showTranslation ?? DEFAULT_SETTINGS.showTranslation,
     showControls: source.showControls ?? DEFAULT_SETTINGS.showControls,
@@ -75,11 +71,6 @@ const normalizeSettings = (value) => {
     orientation: ["horizontal", "vertical"].includes(source.orientation)
       ? source.orientation
       : DEFAULT_SETTINGS.orientation,
-    strokeColor:
-      typeof source.strokeColor === "string" && source.strokeColor
-        ? source.strokeColor
-        : DEFAULT_SETTINGS.strokeColor,
-    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 0.5),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -386,24 +377,8 @@ export function activateWindow(ctx) {
         "--kg-played": settings.accentColor,
         "--kg-unplayed": settings.unplayedColor,
         "--kg-inactive": String(settings.inactiveOpacity / 100),
-        "--kg-stroke": settings.strokeColor,
         fontWeight: settings.bold ? "700" : "500",
       }));
-
-      /** 按配置的描边颜色与粗细在文字四周加轮廓，提升深浅背景下的可读性 */
-      const shadowStyle = computed(() => {
-        if (!settings.textShadow) return undefined;
-        const w = Math.max(0, Number(settings.strokeWidth) || 0);
-        if (w <= 0) return undefined;
-        const c = settings.strokeColor;
-        return [
-          `${-w}px ${-w}px 0 ${c}`,
-          `${w}px ${-w}px 0 ${c}`,
-          `${-w}px ${w}px 0 ${c}`,
-          `${w}px ${w}px 0 ${c}`,
-          `0 2px 8px ${c}66`,
-        ].join(", ");
-      });
 
       const renderLine = (line, i) => {
         const secondary = getSecondaryText(snapshot.value?.lyric, line, settings);
@@ -478,7 +453,6 @@ export function activateWindow(ctx) {
           {
             key: i,
             class: ["kg-line", "is-active", vertical ? "kg-vertical" : ""],
-            style: { textShadow: shadowStyle.value },
           },
           [
             h(
