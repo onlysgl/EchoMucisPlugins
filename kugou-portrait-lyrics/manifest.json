@@ -1,17 +1,43 @@
 {
   "id": "kugou-portrait-lyrics",
-  "name": "酷狗橙红竖屏歌词",
-  "version": "1.0.0",
-  "description": "酷狗风格的沉浸式竖屏歌词页，支持当前行高亮、上下歌词渐隐和个性化配色。",
-  "author": "EchoMusic Plugin",
+  "name": "酷狗风格桌面歌词",
+  "version": "2.0.0",
+  "description": "酷狗橙红风格的独立悬浮桌面歌词：当前行高亮、逐字填色、居中滚动，启用时自动关闭原生桌面歌词，停用后自动恢复。",
+  "author": "onlysgl",
   "icon": "icon.svg",
   "main": "index.js",
-  "style": "style.css",
-  "tags": ["lyrics", "skin", "portrait"],
-  "capabilities": {
-    "lyricsPage": true
-  },
+  "tags": ["lyrics", "desktop-lyric", "kugou", "portrait"],
   "requires": {
-    "echoMusicVersion": ">=2.2.9-beta.6"
+    "echoMusicVersion": ">=2.3.0"
+  },
+  "capabilities": {
+    "localFiles": false,
+    "unrestrictedNetwork": false
+  },
+  "contributes": {
+    "windows": [
+      {
+        "id": "overlay",
+        "type": "floating",
+        "title": "酷狗风格桌面歌词",
+        "main": "overlay.js",
+        "style": "overlay.css",
+        "defaultWidth": 420,
+        "defaultHeight": 640,
+        "minWidth": 260,
+        "minHeight": 96,
+        "maxWidth": 3200,
+        "maxHeight": 1200,
+        "position": "center",
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "movable": true,
+        "rememberBounds": true,
+        "allowOutsideWorkArea": true,
+        "acceptFirstMouse": true
+      }
+    ]
   }
 }
