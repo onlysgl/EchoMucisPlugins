@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   showVolume: true,
   orientation: "horizontal",
   strokeColor: "#000000",
-  strokeWidth: 1,
+  strokeWidth: 0.5,
 
   windowWidth: 420,
   windowHeight: 640,
@@ -79,7 +79,7 @@ const normalizeSettings = (value) => {
       typeof source.strokeColor === "string" && source.strokeColor
         ? source.strokeColor
         : DEFAULT_SETTINGS.strokeColor,
-    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 4),
+    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 0.5),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),

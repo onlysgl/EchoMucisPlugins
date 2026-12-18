@@ -39,7 +39,7 @@ const DEFAULT_SETTINGS = {
   showVolume: true, // 控制栏显示音量条
   orientation: "horizontal", // 排列方向：horizontal 横排 / vertical 竖排
   strokeColor: "#000000", // 文字描边颜色
-  strokeWidth: 1, // 描边粗细 px（0 为不描边）
+  strokeWidth: 0.5, // 描边粗细 px（0 为不描边，范围 0~0.5）
 
   // 窗口
   windowWidth: 420,
@@ -156,6 +156,19 @@ const PANEL_CSS = `
   color: #fff;
   border-color: transparent;
 }
+.kg-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kg-num {
+  width: 64px;
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--color-text-main, #f8fafc) 16%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
 `;
 
 // ============================== 工具层 ==============================
@@ -195,7 +208,7 @@ const normalizeSettings = (value) => {
       typeof source.strokeColor === "string" && source.strokeColor
         ? source.strokeColor
         : DEFAULT_SETTINGS.strokeColor,
-    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 4),
+    strokeWidth: clamp(source.strokeWidth ?? DEFAULT_SETTINGS.strokeWidth, 0, 0.5),
 
     windowWidth: clamp(source.windowWidth ?? DEFAULT_SETTINGS.windowWidth, 320, 3200),
     windowHeight: clamp(source.windowHeight ?? DEFAULT_SETTINGS.windowHeight, 120, 1200),
@@ -452,15 +465,33 @@ const createSettingsPanel = (ctx, state, overlay) => {
       const sliderField = (key, label, options) =>
         h("label", { class: "kg-setting-field" }, [
           h("span", { class: "kg-setting-label" }, label),
-          h(Slider, {
-            modelValue: Number(draft[key]),
-            min: options.min,
-            max: options.max,
-            step: options.step ?? 1,
-            showValue: true,
-            valueSuffix: options.suffix ?? "",
-            "onUpdate:modelValue": (v) => setValue(key, Number(v)),
-          }),
+          h("div", { class: "kg-slider-row" }, [
+            h(Slider, {
+              modelValue: Number(draft[key]),
+              min: options.min,
+              max: options.max,
+              step: options.step ?? 1,
+              showValue: true,
+              valueSuffix: options.suffix ?? "",
+              "onUpdate:modelValue": (v) => setValue(key, Number(v)),
+            }),
+            options.withInput
+              ? h("input", {
+                  type: "number",
+                  class: "kg-num",
+                  min: options.min,
+                  max: options.max,
+                  step: options.step ?? 1,
+                  value: Number(draft[key]),
+                  onInput: (e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) {
+                      setValue(key, clamp(v, options.min, options.max));
+                    }
+                  },
+                })
+              : null,
+          ]),
         ]);
 
       const colorSwatches = (key, label, palette = ACCENT_COLORS) =>
@@ -533,9 +564,10 @@ const createSettingsPanel = (ctx, state, overlay) => {
             ]),
             sliderField("strokeWidth", "描边粗细", {
               min: 0,
-              max: 4,
-              step: 0.5,
+              max: 0.5,
+              step: 0.01,
               suffix: "px",
+              withInput: true,
             }),
             switchRow("bold", "当前行加粗"),
             switchRow("textShadow", "文字描边", "按描边颜色在文字边缘加轮廓"),
