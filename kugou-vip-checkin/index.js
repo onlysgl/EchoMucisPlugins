@@ -107,8 +107,16 @@ async function writeRecord(ctx, record) {
 }
 
 export function activate(ctx) {
-  let settings = normalizeSettings(await ctx.storage.get(SETTINGS_KEY));
+  // activate 为同步入口，先用默认设置占位，已保存配置异步回填
+  let settings = normalizeSettings(undefined);
   let running = false;
+
+  ctx.storage
+    .get(SETTINGS_KEY)
+    .then((saved) => {
+      settings = normalizeSettings(saved);
+    })
+    .catch(() => {});
 
   /**
    * 执行一次领取流程。
@@ -184,8 +192,14 @@ export function activate(ctx) {
     name: "KugouVipCheckinSettings",
     setup() {
       const draft = ref(normalizeSettings(settings));
-      const record = ref(await readRecord(ctx));
+      const record = ref(null);
       const saving = ref(false);
+
+      readRecord(ctx)
+        .then((stored) => {
+          record.value = stored;
+        })
+        .catch(() => {});
 
       const refreshRecord = async () => {
         record.value = await readRecord(ctx);
