@@ -163,6 +163,24 @@ body,
   opacity: 1;
 }
 
+/* 竖排：控制栏置于歌词左侧，纵向排列并垂直居中 */
+.kg-root.is-vertical .kg-controls,
+.kg-root.is-vertical .kg-unlock {
+  left: 12px;
+  right: auto;
+  bottom: auto;
+  top: 50%;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+
+/* 锁定后悬浮出现的小图标按钮 */
+.kg-btn-lock {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
 .kg-btn {
   display: inline-flex;
   align-items: center;

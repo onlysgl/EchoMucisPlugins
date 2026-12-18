@@ -196,7 +196,6 @@ export function activateWindow(ctx) {
       let activeCharEls = [];
       let activeWholeSpan = null;
 
-      const lineEls = new Map();
       let viewportEl = null;
       let linesEl = null;
 
@@ -328,6 +327,13 @@ export function activateWindow(ctx) {
         const line = lines[indexRef.value] ?? null;
         if (!line) return;
 
+        const vertical = settings.orientation === "vertical";
+        const applyPosition = (el, progress) => {
+          const percent = `${100 - progress * 100}%`;
+          if (vertical) el.style.backgroundPositionY = percent;
+          else el.style.backgroundPositionX = percent;
+        };
+
         if (isYrcLine(line)) {
           const chars = line.characters || [];
           for (let i = 0; i < activeCharEls.length; i += 1) {
@@ -336,43 +342,22 @@ export function activateWindow(ctx) {
             if (!el || !char) continue;
             const duration = Math.max((char.endTime || 0) - (char.startTime || 0), 0.001);
             const progress = Math.max(Math.min((seekMs - (char.startTime || 0)) / duration, 1), 0);
-            el.style.backgroundPositionX = `${100 - progress * 100}%`;
+            applyPosition(el, progress);
           }
           return;
         }
 
         if (activeWholeSpan) {
           const progress = getLineProgress(line, indexRef.value, lines, seekMs);
-          activeWholeSpan.style.backgroundPositionX = `${100 - progress * 100}%`;
+          applyPosition(activeWholeSpan, progress);
         }
       };
 
-      // ---------- 滚动定位 ----------
-      const measureAndScroll = (immediate = false) => {
-        if (!linesEl || !viewportEl) return;
-        const lines = snapshot.value?.lyric?.lines ?? [];
-        const idx = indexRef.value;
-
-        if (idx < 0 || !lineEls.size) {
-          linesEl.style.transform = "translateY(0px)";
-          return;
-        }
-
-        const current = lineEls.get(idx);
-        if (!current) return;
-
-        const seekMs = getLyricSeekMs(snapshot.value) + Number(settings.offsetMs || 0);
-        const progress = getLineProgress(lines[idx], idx, lines, seekMs);
-        const next = lineEls.get(idx + 1) ?? null;
-
-        const centerOf = (el) => el.offsetTop + el.offsetHeight / 2;
-        const c = centerOf(current);
-        const n = next ? centerOf(next) : c + current.offsetHeight;
-        const target = c + (n - c) * progress;
-
-        const centerY = viewportEl.clientHeight / 2;
-        linesEl.style.transition = immediate ? "none" : "transform 120ms linear";
-        linesEl.style.transform = `translateY(${Math.round(centerY - target)}px)`;
+      // 固定单行：歌词位置不随播放进度位移，颜色由逐字填色驱动（横排自左向右、竖排自上向下）
+      const measureAndScroll = () => {
+        if (!linesEl) return;
+        linesEl.style.transition = "none";
+        linesEl.style.transform = "none";
       };
 
       const tick = () => {
@@ -433,32 +418,35 @@ export function activateWindow(ctx) {
             activeCharEls = new Array(chars.length).fill(null);
             activeWholeSpan = null;
           }
-          mainNode = chars.map((char, ci) =>
-            h(
+          mainNode = chars.map((char, ci) => {
+            const duration = Math.max((char.endTime || 0) - (char.startTime || 0), 0.001);
+            const progress = Math.max(
+              Math.min(
+                (getLyricSeekMs(snapshot.value) +
+                  Number(settings.offsetMs || 0) -
+                  (char.startTime || 0)) /
+                  duration,
+                1,
+              ),
+              0,
+            );
+            const percent = `${100 - progress * 100}%`;
+            return h(
               "span",
               {
                 key: ci,
                 class: "kg-char",
                 style: {
                   backgroundImage: bgImage,
-                  backgroundPositionX: `${100 - Math.max(
-                    Math.min(
-                      (getLyricSeekMs(snapshot.value) +
-                        Number(settings.offsetMs || 0) -
-                        (char.startTime || 0)) /
-                        Math.max((char.endTime || 0) - (char.startTime || 0), 0.001),
-                      1,
-                    ),
-                    0,
-                  ) * 100}%`,
+                  ...(vertical ? { backgroundPositionY: percent } : { backgroundPositionX: percent }),
                 },
                 ref: (el) => {
                   if (el) activeCharEls[ci] = el;
                 },
               },
               char.text || "",
-            ),
-          );
+            );
+          });
         } else {
           if (activeLineIndex !== i) {
             activeLineIndex = i;
@@ -469,7 +457,10 @@ export function activateWindow(ctx) {
             "span",
             {
               class: "kg-char",
-              style: { backgroundImage: bgImage, backgroundPositionX: "100%" },
+              style: {
+                backgroundImage: bgImage,
+                ...(vertical ? { backgroundPositionY: "100%" } : { backgroundPositionX: "100%" }),
+              },
               ref: (el) => {
                 activeWholeSpan = el;
               },
@@ -484,10 +475,6 @@ export function activateWindow(ctx) {
             key: i,
             class: ["kg-line", "is-active", vertical ? "kg-vertical" : ""],
             style: { textShadow: shadowStyle.value },
-            ref: (el) => {
-              if (el) lineEls.set(i, el);
-              else lineEls.delete(i);
-            },
           },
           [
             h(
@@ -788,14 +775,15 @@ export function activateWindow(ctx) {
               ])
             : null;
 
+        // 锁定后：完整控制栏隐藏，悬浮仅出现一个锁定小图标，点击解锁恢复控制栏
         const unlockControl =
           settings.lockPosition && hovered.value
             ? h("div", { class: "kg-unlock" }, [
                 h(
                   "button",
                   {
-                    class: ["kg-btn", "kg-btn-play"],
-                    title: "解锁（恢复拖动）",
+                    class: ["kg-btn", "kg-btn-lock"],
+                    title: "解锁（恢复拖动与控制栏）",
                     onClick: (e) => {
                       e.stopPropagation();
                       toggleLock();
@@ -809,7 +797,11 @@ export function activateWindow(ctx) {
         return h(
           "div",
           {
-            class: ["kg-root", hovered.value ? "is-hover" : ""],
+            class: [
+              "kg-root",
+              hovered.value ? "is-hover" : "",
+              settings.orientation === "vertical" ? "is-vertical" : "",
+            ],
             style: rootStyle.value,
             onMouseenter: onRootEnter,
             onMouseleave: onRootLeave,

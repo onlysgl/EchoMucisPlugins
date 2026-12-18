@@ -1,7 +1,7 @@
 {
   "id": "kugou-portrait-lyrics",
   "name": "酷狗风格桌面歌词",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "酷狗橙红风格的独立悬浮桌面歌词：当前行高亮、逐字填色、居中滚动，启用时自动关闭原生桌面歌词，停用后自动恢复。",
   "author": "onlysgl",
   "icon": "icon.svg",
