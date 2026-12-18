@@ -40,21 +40,24 @@ const KNOWN_CODES = {
   20017: "登录信息已失效，请重新登录",
   20018: "登录信息已失效，请重新登录",
   20002: "未登录或登录态无效，请重新登录",
-  // 今日已领取（不同接口 / 版本返回 130012 或 131001）
+  // 每日签到终态：今日已领取（不同接口 / 版本返回 130012 或 131001）
   130012: "今日已领取",
   131001: "今日已领取",
-  // 升级奖励终态：次数用光（KGM 实测源码确认属正常终态，不算失败）
+  // 升级奖励终态：次数用光 / SVIP 在有效期内无需升级 / 已是 SVIP（今日升级奖励已领）
   30002: "今日领取次数已用光",
+  297000: "SVIP 仍在有效期内，无需升级",
+  297002: "已升级 SVIP",
   20028: "需要完成安全验证后再试",
   34139: "需要完成安全验证后再试",
 };
 
 /**
- * 视为“已完成”的终态错误码。
- * 仅保留有实测源码佐证的：今日已领取（130012 / 131001）、次数用光（30002）。
- * 297000 / 297002 无一手终态判定依据，按真实失败处理，展示上游返回信息。
+ * 视为“已完成”的终态错误码：今日已领取 / 次数用光 / 无需升级或已是 SVIP。
+ * 说明：130012、131001、30002 有公开签到源码判定佐证；297000、297002 来自上游实测
+ * 错误码表（标注“正常情况无需处理”，非客户端反编译主映射表），语义为升级奖励已
+ * 处理、无需再领，按终态归为已完成，不弹失败提示。
  */
-const CLAIMED_CODES = new Set([130012, 131001, 30002]);
+const CLAIMED_CODES = new Set([130012, 131001, 30002, 297000, 297002]);
 
 // ============================== 工具层 ==============================
 
@@ -100,6 +103,40 @@ function readLogin(ctx) {
     };
   } catch {
     return { isLoggedIn: false, nickname: "", userid: 0 };
+  }
+}
+
+/**
+ * 解析 busi_vip 列表，判定当前已开通的会员身份（口径对齐宿主 accountVip 工具）：
+ *  - conceptVip：概念会员，busi_vip 中 product_type=svip 且 is_vip=1
+ *  - musicVip：畅听会员，busi_vip 中 product_type=tvip 且 is_vip=1
+ */
+function readVipStatus(body) {
+  const empty = { conceptVip: false, musicVip: false };
+  if (!body || typeof body !== "object") return empty;
+  const data = body.data && typeof body.data === "object" ? body.data : body;
+  const list = Array.isArray(data.busi_vip) ? data.busi_vip : [];
+  const active = (productType) =>
+    list.some((item) => {
+      const record = item && typeof item === "object" ? item : {};
+      const type = String(record.product_type ?? record.product ?? "");
+      return type === productType && Number(record.is_vip) === 1;
+    });
+  return { conceptVip: active("svip"), musicVip: active("tvip") };
+}
+
+/**
+ * 查询当前账号已开通的 VIP 身份。
+ * 查询不可用（异常 / 无有效数据）时 available=false：不阻断领取流程，按未拥有处理，照常发请求。
+ */
+async function readAccountVip(ctx) {
+  const fallback = { available: false, conceptVip: false, musicVip: false };
+  try {
+    const body = await ctx.kugou.user.getUserVipDetail();
+    if (Number(body?.status) !== 1) return fallback;
+    return { available: true, ...readVipStatus(body) };
+  } catch {
+    return fallback;
   }
 }
 
@@ -216,6 +253,11 @@ async function safeCall(task) {
   }
 }
 
+/** 账号已拥有对应会员：不发请求，按终态记录，归入已完成 */
+function ownedResult(message) {
+  return { ok: false, claimed: true, preOwned: true, message, code: 0, at: Date.now() };
+}
+
 /**
  * 执行领取流程。
  * @param {object} ctx 插件上下文
@@ -242,11 +284,20 @@ async function runClaim(ctx, settings, { manual = false } = {}) {
   record.requested = true;
   record.account = login.nickname || String(login.userid || "");
 
+  // 领取前预检：已是对应会员则跳过该步骤，不再发送请求；查询不可用则按未拥有处理，照常请求
+  const vip = await readAccountVip(ctx);
+  const ownedCheckin = vip.available && vip.musicVip;
+  const ownedUpgrade = vip.available && vip.conceptVip;
+
   if (settings.autoCheckin || manual) {
-    record.checkin = await safeCall(() => claimCheckin(ctx));
+    record.checkin = ownedCheckin
+      ? ownedResult("已是畅听会员，无需领取")
+      : await safeCall(() => claimCheckin(ctx));
   }
   if (settings.autoUpgrade || manual) {
-    record.upgrade = await safeCall(() => claimUpgrade(ctx));
+    record.upgrade = ownedUpgrade
+      ? ownedResult("已是概念会员，无需领取")
+      : await safeCall(() => claimUpgrade(ctx));
   }
 
   await storage.setRecord(ctx, record);
@@ -324,6 +375,7 @@ function createSettingsPanel(ctx, state) {
 
       const statusText = (entry) => {
         if (!entry) return "未执行";
+        if (entry.preOwned) return `已是会员（${entry.message}）`;
         if (entry.ok) return `已领取（${entry.message}）`;
         if (entry.claimed) return `已完成（${entry.message}）`;
         return `未成功（${entry.message}${entry.code ? `，码 ${entry.code}` : ""}）`;
