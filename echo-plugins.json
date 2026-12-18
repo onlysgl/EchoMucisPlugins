@@ -1,12 +1,31 @@
 {
-  "id": "kugou-portrait-lyrics",
-  "path": "kugou-portrait-lyrics",
-  "homepage": "https://github.com/hoowhoami/EchoMusicPlugins/tree/main/kugou-portrait-lyrics",
-  "tags": [
-    "appearance",
-    "lyrics",
-    "lyric-page",
-    "kugou",
-    "portrait"
+  "name": "onlysgl 的 EchoMusic 插件源",
+  "homepage": "https://github.com/onlysgl/EchoMucisPlugins",
+  "plugins": [
+    {
+      "id": "kugou-portrait-lyrics",
+      "path": "kugou-portrait-lyrics",
+      "repo": "https://github.com/onlysgl/EchoMucisPlugins",
+      "homepage": "https://github.com/onlysgl/EchoMucisPlugins/tree/main/kugou-portrait-lyrics",
+      "tags": [
+        "appearance",
+        "lyrics",
+        "lyric-page",
+        "kugou",
+        "portrait"
+      ]
+    },
+    {
+      "id": "kugou-vip-checkin",
+      "path": "kugou-vip-checkin",
+      "repo": "https://github.com/onlysgl/EchoMucisPlugins",
+      "homepage": "https://github.com/onlysgl/EchoMucisPlugins/tree/main/kugou-vip-checkin",
+      "tags": [
+        "kugou",
+        "vip",
+        "checkin",
+        "automation"
+      ]
+    }
   ]
 }

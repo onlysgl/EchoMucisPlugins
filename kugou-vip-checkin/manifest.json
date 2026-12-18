@@ -1,0 +1,15 @@
+{
+  "id": "kugou-vip-checkin",
+  "name": "酷狗概念版自动领VIP",
+  "version": "1.0.0",
+  "description": "听歌时自动调用酷狗概念版官方活动接口，完成每日签到与听歌升级奖励领取，支持手动补领与领取结果记录。",
+  "author": "onlysgl",
+  "icon": "icon.svg",
+  "main": "index.js",
+  "capabilities": {
+    "kugouApi": true
+  },
+  "requires": {
+    "echoMusicVersion": ">=2.2.9-beta.6"
+  }
+}
