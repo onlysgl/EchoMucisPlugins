@@ -1,0 +1,198 @@
+/* 酷狗风格桌面歌词 · 浮窗样式（独立窗口上下文） */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+.kg-root {
+  --kg-font-size: 30px;
+  --kg-line-height: 1.7;
+  --kg-played: #ff5b3a;
+  --kg-unplayed: #9aa3af;
+  --kg-inactive: 0.38;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  font-family: inherit;
+  user-select: none;
+}
+
+.kg-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 24px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+.kg-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  text-align: center;
+  will-change: transform;
+}
+
+.kg-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 2px 10px;
+  transition: opacity 0.3s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.kg-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  font-size: var(--kg-font-size);
+  font-weight: 500;
+  line-height: var(--kg-line-height);
+  letter-spacing: 0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* 非当前行：未播放色 + 按设置淡化 */
+.kg-line:not(.is-active) .kg-main {
+  color: var(--kg-unplayed);
+  opacity: var(--kg-inactive);
+  transform: scale(0.96);
+}
+
+.kg-line.is-active {
+  transform: scale(1.04);
+}
+
+.kg-line.is-active .kg-main {
+  color: var(--kg-played);
+  font-weight: 700;
+}
+
+/* 逐字 / 整行卡拉OK填色：渐变裁剪到文字 */
+.kg-char {
+  background-image: linear-gradient(to right, var(--kg-played) 50%, var(--kg-unplayed) 50%);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.kg-sub {
+  margin-top: 2px;
+  font-size: 0.58em;
+  opacity: 0.72;
+  letter-spacing: 0.02em;
+}
+
+.kg-empty {
+  color: var(--kg-unplayed);
+  font-size: calc(var(--kg-font-size) * 0.72);
+  opacity: 0.6;
+  text-align: center;
+}
+
+/* ---------- 悬停控制栏 ---------- */
+
+.kg-controls {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.62);
+  backdrop-filter: blur(10px);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.kg-root.is-hover .kg-controls {
+  opacity: 1;
+}
+
+.kg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.kg-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.kg-btn:active {
+  transform: scale(0.94);
+}
+
+.kg-btn-play {
+  width: 38px;
+  height: 38px;
+  background: var(--kg-played);
+  color: #fff;
+}
+
+.kg-btn-play:hover {
+  background: var(--kg-played);
+  filter: brightness(1.08);
+}
+
+.kg-vol-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.kg-vol {
+  width: 84px;
+  height: 4px;
+  accent-color: var(--kg-played);
+  cursor: pointer;
+}
+
+/* 浮窗未挂载时隐藏根节点，避免透明残影 */
+html:not(.kg-visible) .kg-root {
+  visibility: hidden;
+}
